@@ -1,0 +1,2 @@
+-keep class com.msgdelay.whatsapp.data.** { *; }
+-keep class com.msgdelay.whatsapp.accessibility.WhatsAppAccessibilityService { *; }

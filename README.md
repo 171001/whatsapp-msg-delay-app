@@ -37,3 +37,16 @@ To preview without linking a real WhatsApp account, set `WHATSAPP_PROVIDER=mock`
 ```bash
 docker compose up -d --build
 ```
+
+## Android App (GitHub Releases / GitHub Store / Komi Store / Obtainium)
+
+A standalone native Kotlin Android app lives in [`android/`](./android/) and uses `AlarmManager` + an Accessibility auto-send service so it works directly on your phone without a server.
+
+### Download & Install
+1. Open the repository's **Releases** page (or add `https://github.com/171001/whatsapp-msg-delay-app` in **GitHub Store**, **Komi Store**, or **Obtainium**).
+2. Download and install the signed `whatsapp-scheduler-v*.apk`.
+3. Open **WA Scheduler** and enable:
+   - **Accessibility Auto-Send** (`Settings -> Accessibility -> WA Scheduler Auto-Send`)
+   - **Exact Alarm Timing** (Android 12+)
+   - **Notifications** (Android 13+)
+4. Keep your phone screen unlocked at the scheduled send time so WhatsApp can auto-dispatch the queued message.

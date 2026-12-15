@@ -1,6 +1,6 @@
 node_modules/
 dist/
-data/
+/data/
 .env
 *.db
 *.sqlite
@@ -8,3 +8,10 @@ data/
 *.sqlite-wal
 .DS_Store
 Thumbs.db
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.jks
+*.keystore
+*.apk

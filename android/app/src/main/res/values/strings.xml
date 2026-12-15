@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WA Scheduler</string>
+    <string name="accessibility_service_label">WA Scheduler Auto-Send</string>
+    <string name="accessibility_service_description">Automatically taps Send inside WhatsApp only when a scheduled message alarm fires.</string>
+</resources>
