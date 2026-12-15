@@ -73,85 +73,99 @@ export class BaileysProvider implements WhatsAppProvider {
     this.status = 'CONNECTING';
     this.emitStatus();
 
-    await fs.mkdir(this.authDir, { recursive: true });
-    const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
-    const { version } = await fetchLatestBaileysVersion();
+    try {
+      await fs.mkdir(this.authDir, { recursive: true });
+      const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
 
-    const sock = makeWASocket({
-      version,
-      auth: state,
-      logger: pino({ level: this.logLevel }),
-      printQRInTerminal: false,
-      markOnlineOnConnect: false,
-    });
-
-    this.sock = sock;
-    sock.ev.on('creds.update', saveCreds);
-
-    sock.ev.on('contacts.upsert', (contacts) => {
-      for (const c of contacts) {
-        if (!c.id) continue;
-        const phone = c.id.endsWith('@s.whatsapp.net') ? `+${c.id.split('@')[0]}` : null;
-        this.knownContacts.set(c.id, {
-          jid: c.id,
-          kind: 'contact',
-          name: c.name || c.notify || phone || c.id,
-          phoneE164: phone,
-        });
-      }
-    });
-
-    sock.ev.on('connection.update', async (update) => {
-      const { connection, lastDisconnect, qr } = update;
-
-      if (qr) {
-        try {
-          this.qrDataUrl = await QRCode.toDataURL(qr, { margin: 2, width: 280 });
-          this.status = 'QR_READY';
-          this.emitStatus();
-        } catch (err) {
-          this.lastError = err instanceof Error ? err.message : 'Failed to render QR code';
-          this.status = 'ERROR';
-          this.emitStatus();
-        }
+      let version: [number, number, number] | undefined;
+      try {
+        const latest = await fetchLatestBaileysVersion();
+        version = latest.version;
+      } catch {
+        // Fall back to Baileys bundled WA Web version if version check fails
       }
 
-      if (connection === 'open') {
-        this.qrDataUrl = null;
-        this.lastError = null;
-        this.status = 'CONNECTED';
-        const rawId = sock.user?.id ?? '';
-        const digits = rawId.split(':')[0]?.split('@')[0];
-        this.phoneNumber = digits ? `+${digits}` : null;
-        this.displayName = sock.user?.name ?? null;
-        this.emitStatus();
-      } else if (connection === 'close') {
-        this.qrDataUrl = null;
-        this.sock = null;
-        const statusCode = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
-        const loggedOut = statusCode === DisconnectReason.loggedOut;
+      const sock = makeWASocket({
+        ...(version ? { version } : {}),
+        auth: state,
+        logger: pino({ level: this.logLevel }),
+        printQRInTerminal: false,
+        markOnlineOnConnect: false,
+      });
 
-        if (this.manualDisconnect) {
-          this.status = 'DISCONNECTED';
-          this.emitStatus();
-          return;
+      this.sock = sock;
+      sock.ev.on('creds.update', saveCreds);
+
+      sock.ev.on('contacts.upsert', (contacts) => {
+        for (const c of contacts) {
+          if (!c.id) continue;
+          const phone = c.id.endsWith('@s.whatsapp.net') ? `+${c.id.split('@')[0]}` : null;
+          this.knownContacts.set(c.id, {
+            jid: c.id,
+            kind: 'contact',
+            name: c.name || c.notify || phone || c.id,
+            phoneE164: phone,
+          });
+        }
+      });
+
+      sock.ev.on('connection.update', async (update) => {
+        const { connection, lastDisconnect, qr } = update;
+
+        if (qr) {
+          try {
+            this.qrDataUrl = await QRCode.toDataURL(qr, { margin: 2, width: 280 });
+            this.status = 'QR_READY';
+            this.emitStatus();
+          } catch (err) {
+            this.lastError = err instanceof Error ? err.message : 'Failed to render QR code';
+            this.status = 'ERROR';
+            this.emitStatus();
+          }
         }
 
-        if (loggedOut) {
-          this.status = 'DISCONNECTED';
-          this.phoneNumber = null;
-          this.displayName = null;
-          this.lastError = 'Logged out from WhatsApp. Please re-link.';
-          await fs.rm(this.authDir, { recursive: true, force: true }).catch(() => undefined);
+        if (connection === 'open') {
+          this.qrDataUrl = null;
+          this.lastError = null;
+          this.status = 'CONNECTED';
+          const rawId = sock.user?.id ?? '';
+          const digits = rawId.split(':')[0]?.split('@')[0];
+          this.phoneNumber = digits ? `+${digits}` : null;
+          this.displayName = sock.user?.name ?? null;
           this.emitStatus();
-        } else {
-          this.status = 'CONNECTING';
-          this.lastError = 'Connection dropped; reconnecting...';
-          this.emitStatus();
-          this.scheduleReconnect();
+        } else if (connection === 'close') {
+          this.qrDataUrl = null;
+          this.sock = null;
+          const statusCode = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
+          const loggedOut = statusCode === DisconnectReason.loggedOut;
+
+          if (this.manualDisconnect) {
+            this.status = 'DISCONNECTED';
+            this.emitStatus();
+            return;
+          }
+
+          if (loggedOut) {
+            this.status = 'DISCONNECTED';
+            this.phoneNumber = null;
+            this.displayName = null;
+            this.lastError = 'Logged out from WhatsApp. Please re-link.';
+            await fs.rm(this.authDir, { recursive: true, force: true }).catch(() => undefined);
+            this.emitStatus();
+          } else {
+            this.status = 'CONNECTING';
+            this.lastError = 'Connection dropped; reconnecting...';
+            this.emitStatus();
+            this.scheduleReconnect();
+          }
         }
-      }
-    });
+      });
+    } catch (err) {
+      this.sock = null;
+      this.status = 'ERROR';
+      this.lastError = err instanceof Error ? err.message : 'Failed to start WhatsApp connection';
+      this.emitStatus();
+    }
   }
 
   private scheduleReconnect(): void {

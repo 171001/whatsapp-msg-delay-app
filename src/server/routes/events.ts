@@ -10,10 +10,13 @@ export function registerEventRoutes(
 ): void {
   app.get('/api/events', (request, reply) => {
     const clientId = crypto.randomUUID();
+    reply.hijack();
     reply.raw.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      'Access-Control-Allow-Origin': '*',
+      'X-Accel-Buffering': 'no',
     });
 
     bus.subscribe(clientId, reply);

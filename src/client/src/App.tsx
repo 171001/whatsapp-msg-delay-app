@@ -72,8 +72,26 @@ export default function App() {
     void loadMessages(activeTab);
   }, [activeTab, loadMessages]);
 
+  useEffect(() => {
+    if (waStatus.status !== 'CONNECTING' && waStatus.status !== 'QR_READY') {
+      return;
+    }
+    const timer = setInterval(() => {
+      void api.getWhatsAppStatus().then(setWaStatus).catch(() => undefined);
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [waStatus.status]);
+
   useEventStream({
     onWhatsAppStatus: setWaStatus,
+    onQrCode: (qrDataUrl) => {
+      setWaStatus((prev) => ({
+        ...prev,
+        status: 'QR_READY',
+        qrDataUrl,
+        lastError: null,
+      }));
+    },
     onMessageUpdated: () => {
       void loadMessages(activeTab);
     },
@@ -116,6 +134,7 @@ export default function App() {
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <ConnectionCard
           status={waStatus}
+          onStatusChange={setWaStatus}
           onRefreshContacts={loadContacts}
           onError={pushError}
         />

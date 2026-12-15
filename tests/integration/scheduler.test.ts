@@ -184,4 +184,20 @@ describe('Scheduler & API Integration', () => {
     expect(mockProvider.sentMessages[0]?.media?.kind).toBe('image');
     expect(mockProvider.sentMessages[0]?.media?.caption).toBe('Check this photo');
   });
+
+  it('allows bodyless POST requests for WhatsApp connect and disconnect', async () => {
+    const disconnectRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/whatsapp/disconnect?wipe=false',
+    });
+    expect(disconnectRes.statusCode).toBe(200);
+    expect(disconnectRes.json().status).toBe('DISCONNECTED');
+
+    const connectRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/whatsapp/connect',
+    });
+    expect(connectRes.statusCode).toBe(200);
+    expect(connectRes.json().status).toBe('CONNECTED');
+  });
 });

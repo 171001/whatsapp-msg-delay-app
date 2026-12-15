@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type {
   AppSettings,
   AttachmentRecord,
@@ -11,9 +11,12 @@ import type {
 } from '../../../shared/types.js';
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const hasJsonBody = init?.body !== undefined && !(init.body instanceof FormData);
   const res = await fetch(url, {
-    headers: init?.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
     ...init,
+    headers: hasJsonBody
+      ? { 'Content-Type': 'application/json', ...(init?.headers ?? {}) }
+      : init?.headers,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -92,36 +95,33 @@ export interface ToastNotification {
 
 export function useEventStream(handlers: {
   onWhatsAppStatus: (status: WhatsAppStatusPayload) => void;
+  onQrCode: (qrDataUrl: string) => void;
   onMessageUpdated: (msg: ScheduledMessageRecord) => void;
   onMessageDeleted: (id: string) => void;
   onNotification: (note: Omit<ToastNotification, 'id'>) => void;
 }): void {
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+
   useEffect(() => {
     const source = new EventSource('/api/events');
 
     source.addEventListener('whatsapp:status', (evt) => {
-      handlers.onWhatsAppStatus(JSON.parse((evt as MessageEvent).data));
+      handlersRef.current.onWhatsAppStatus(JSON.parse((evt as MessageEvent).data));
     });
     source.addEventListener('whatsapp:qr', (evt) => {
       const { qrDataUrl } = JSON.parse((evt as MessageEvent).data) as { qrDataUrl: string };
-      handlers.onWhatsAppStatus({
-        provider: 'baileys',
-        status: 'QR_READY',
-        phoneNumber: null,
-        displayName: null,
-        qrDataUrl,
-        lastError: null,
-      });
+      handlersRef.current.onQrCode(qrDataUrl);
     });
     source.addEventListener('message:updated', (evt) => {
-      handlers.onMessageUpdated(JSON.parse((evt as MessageEvent).data));
+      handlersRef.current.onMessageUpdated(JSON.parse((evt as MessageEvent).data));
     });
     source.addEventListener('message:deleted', (evt) => {
       const { id } = JSON.parse((evt as MessageEvent).data) as { id: string };
-      handlers.onMessageDeleted(id);
+      handlersRef.current.onMessageDeleted(id);
     });
     source.addEventListener('notification', (evt) => {
-      handlers.onNotification(JSON.parse((evt as MessageEvent).data));
+      handlersRef.current.onNotification(JSON.parse((evt as MessageEvent).data));
     });
 
     return () => {

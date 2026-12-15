@@ -5,17 +5,19 @@ import { api } from '../api/client.js';
 
 interface Props {
   status: WhatsAppStatusPayload;
+  onStatusChange: (status: WhatsAppStatusPayload) => void;
   onRefreshContacts: () => void;
   onError: (msg: string) => void;
 }
 
-export function ConnectionCard({ status, onRefreshContacts, onError }: Props) {
+export function ConnectionCard({ status, onStatusChange, onRefreshContacts, onError }: Props) {
   const [busy, setBusy] = useState(false);
 
   const handleConnect = async () => {
     setBusy(true);
     try {
-      await api.connectWhatsApp();
+      const next = await api.connectWhatsApp();
+      onStatusChange(next);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed to initiate WhatsApp connection');
     } finally {
@@ -26,7 +28,8 @@ export function ConnectionCard({ status, onRefreshContacts, onError }: Props) {
   const handleDisconnect = async (wipe: boolean) => {
     setBusy(true);
     try {
-      await api.disconnectWhatsApp(wipe);
+      const next = await api.disconnectWhatsApp(wipe);
+      onStatusChange(next);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed to disconnect WhatsApp');
     } finally {
