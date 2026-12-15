@@ -11,11 +11,16 @@ describe('normalizePhoneToJid', () => {
     });
   });
 
-  it('passes through valid group JIDs', () => {
+  it('passes through valid group JIDs and LID JIDs', () => {
     expect(normalizePhoneToJid('120363042188888888@g.us')).toEqual({
       jid: '120363042188888888@g.us',
       defaultLabel: '120363042188888888@g.us',
       isGroup: true,
+    });
+    expect(normalizePhoneToJid('123456789012345@lid')).toEqual({
+      jid: '123456789012345@lid',
+      defaultLabel: '123456789012345@lid',
+      isGroup: false,
     });
   });
 

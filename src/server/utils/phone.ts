@@ -38,6 +38,18 @@ export function normalizePhoneToJid(input: string): NormalizedRecipient {
     };
   }
 
+  if (trimmed.endsWith('@lid')) {
+    const lidPart = trimmed.slice(0, -'@lid'.length);
+    if (!/^\d+(?::\d+)?$/.test(lidPart)) {
+      throw new Error(`Invalid WhatsApp LID JID: ${trimmed}`);
+    }
+    return {
+      jid: trimmed,
+      defaultLabel: trimmed,
+      isGroup: false,
+    };
+  }
+
   // Strip +, spaces, dashes, parentheses
   const digits = trimmed.replace(/[\s\-()+]/g, '');
   if (!/^\d{7,15}$/.test(digits)) {

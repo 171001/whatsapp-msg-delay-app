@@ -89,7 +89,6 @@ export class BaileysProvider implements WhatsAppProvider {
         ...(version ? { version } : {}),
         auth: state,
         logger: pino({ level: this.logLevel }),
-        printQRInTerminal: false,
         markOnlineOnConnect: false,
       });
 
@@ -215,13 +214,27 @@ export class BaileysProvider implements WhatsAppProvider {
       throw new ProviderTransientError('WhatsApp is not connected.');
     }
 
+    let targetJid = input.recipientJid;
+
     // Verify 1:1 recipient exists on WhatsApp when sending to a phone JID
-    if (input.recipientJid.endsWith('@s.whatsapp.net')) {
-      const phone = input.recipientJid.split('@')[0];
-      const results = await this.sock.onWhatsApp(phone);
-      const match = results?.[0];
-      if (!match?.exists) {
-        throw new ProviderPermanentError(`Phone number +${phone} is not registered on WhatsApp.`);
+    if (targetJid.endsWith('@s.whatsapp.net')) {
+      const phone = targetJid.split('@')[0];
+      try {
+        const results = await this.sock.onWhatsApp(phone);
+        if (Array.isArray(results)) {
+          const match = results[0];
+          if (!match?.exists) {
+            throw new ProviderPermanentError(`Phone number +${phone} is not registered on WhatsApp.`);
+          }
+          if (match.jid) {
+            targetJid = match.jid;
+          }
+        }
+      } catch (err) {
+        if (err instanceof ProviderPermanentError) {
+          throw err;
+        }
+        // Ignore transient USync lookup errors (e.g. bad-request) and attempt direct send
       }
     }
 
@@ -272,14 +285,16 @@ export class BaileysProvider implements WhatsAppProvider {
     }
 
     try {
-      const sent = await this.sock.sendMessage(input.recipientJid, payload);
+      const sent = await this.sock.sendMessage(targetJid, payload);
       return {
         providerMessageId: sent?.key?.id || `wa-${Date.now()}`,
         sentAtUtc: nowUtcIso(),
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unknown WhatsApp send failure';
-      throw new ProviderTransientError(msg);
+      const boomStatus = (err as Boom | undefined)?.output?.statusCode;
+      const baseMsg = err instanceof Error ? err.message : 'Unknown WhatsApp send failure';
+      const detail = boomStatus ? `${baseMsg} (status ${boomStatus})` : baseMsg;
+      throw new ProviderTransientError(detail);
     }
   }
 
