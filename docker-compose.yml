@@ -1,0 +1,15 @@
+services:
+  whatsapp-scheduler:
+    build: .
+    container_name: whatsapp-msg-delay-app
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3001
+      - DATA_DIR=/app/data
+      - WHATSAPP_PROVIDER=baileys
+      - LOG_LEVEL=info
+    volumes:
+      - ./data:/app/data
